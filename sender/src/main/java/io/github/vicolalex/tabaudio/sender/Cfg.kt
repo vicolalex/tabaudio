@@ -23,7 +23,8 @@ object Cfg {
 
     private fun p(c: Context) = c.getSharedPreferences("cfg", Context.MODE_PRIVATE)
     fun name(c: Context) = p(c).getString("name", DEFAULT_NAME)!!
-    fun pass(c: Context) = p(c).getString("pass", DEFAULT_PASS)!!
+    /** Parola o generează telefonul (Rx); pe tabletă e goală până o scrii (vechea parolă implicită nu mai e acceptată). */
+    fun pass(c: Context): String = p(c).getString("pass", "")!!.let { if (it == DEFAULT_PASS) "" else it }
     fun autostart(c: Context) = p(c).getBoolean("auto", false)
     /** true = captura prin adb local (scrcpy-server, tot sunetul); false = MediaProjection */
     fun adbMode(c: Context) = p(c).getBoolean("adb", true)

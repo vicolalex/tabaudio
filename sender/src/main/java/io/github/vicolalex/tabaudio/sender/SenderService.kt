@@ -403,6 +403,11 @@ class SenderService : Service() {
     private fun startNetwork() = thread(name = "tx-net") {
         var attempt = 0
         while (!stopping) {
+            // fără parola telefonului nu are rost să încercăm (Wi-Fi Direct cere min. 8 caractere)
+            if (Cfg.pass(this).length < 8) {
+                setStatus("Enter the password from TabAudio Rx")
+                Thread.sleep(2000); continue
+            }
             // poate suntem deja legati (sau tocmai s-a format grupul)
             var s = openSocket(2)
             if (s == null) {

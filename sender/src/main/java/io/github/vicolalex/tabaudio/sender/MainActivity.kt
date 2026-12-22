@@ -56,7 +56,7 @@ class MainActivity : Activity() {
         lastCmd.text = "Last car command: ${MediaLink.lastCmd}"
         spotifyInfo.text = if (SpotifyAuto.info != "-") "Last run: ${SpotifyAuto.info}" else ""
         spotifyInfo.visibility = if (SpotifyAuto.info != "-") View.VISIBLE else View.GONE
-        passNote.visibility = if (Cfg.pass(this) == Cfg.DEFAULT_PASS) View.VISIBLE else View.GONE
+        passNote.visibility = if (Cfg.pass(this).length < 8) View.VISIBLE else View.GONE
         diag.text = buildString {
             append("Version: ${version()}\n")
             append("Status: $st\n")
@@ -94,8 +94,9 @@ class MainActivity : Activity() {
 
         val conn = ui.card(col, "Connection")
         name = ui.field(conn, "Wi-Fi Direct group name (same as on the phone, starts with DIRECT-xy)", Cfg.name(this)) { saveCfg() }
-        pass = ui.field(conn, "Password – shown in TabAudio Rx on your phone", Cfg.pass(this), visiblePassword = true) { saveCfg() }
-        passNote = ui.note(conn, "⚠ Still the old default password – copy the one from the phone", ui.warn)
+        pass = ui.field(conn, "Password – shown in TabAudio Rx on your phone", Cfg.pass(this),
+            hint = "e.g. abcd-efgh-jkmn", visiblePassword = true) { saveCfg() }
+        passNote = ui.note(conn, "⚠ Enter the password shown in TabAudio Rx on your phone", ui.warn)
 
         val np = ui.card(col, "Now playing")
         nowPlaying = TextView(this).apply { textSize = 16f; setTextColor(ui.text); setPadding(0, ui.dp(12), 0, ui.dp(2)) }
