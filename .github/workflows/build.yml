@@ -1,0 +1,82 @@
+name: build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # pentru crearea release-ului
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Curățenie o singură dată (la publicarea repo-ului): șterge release-urile și tag-urile vechi,
+      # semnate cu cheia veche. Rulează doar dacă există fișierul .github/cleanup-once.
+      - name: Curățenie release-uri vechi
+        if: hashFiles('.github/cleanup-once') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for t in $(gh release list -R "$GITHUB_REPOSITORY" --limit 500 --json tagName -q '.[].tagName'); do
+            gh release delete "$t" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          done
+          for t in $(gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --paginate -q '.[].name'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$t" || true
+          done
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      # Cheia de semnare vine din Secrets: TA_KEYSTORE_B64 (keystore în base64), TA_KEYSTORE_PASS,
+      # TA_KEY_ALIAS și opțional TA_KEY_PASS. Fără ea nu publicăm nimic: un APK semnat cu altă
+      # cheie nu s-ar putea instala peste versiunea existentă.
+      - name: Cheia de semnare
+        env:
+          KS: ${{ secrets.TA_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS" ]; then echo "::error::Lipsește secretul TA_KEYSTORE_B64 (vezi README)"; exit 1; fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/ta.jks"
+          echo "TA_KEYSTORE=$RUNNER_TEMP/ta.jks" >> "$GITHUB_ENV"
+      - run: chmod +x gradlew && ./gradlew --no-daemon assembleDebug
+        env:
+          TA_KEYSTORE_PASS: ${{ secrets.TA_KEYSTORE_PASS }}
+          TA_KEY_ALIAS: ${{ secrets.TA_KEY_ALIAS }}
+          TA_KEY_PASS: ${{ secrets.TA_KEY_PASS }}
+      - name: Șterge cheia
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ta.jks"
+
+      # nume clare pentru Obtainium: TabAudio-Tx-1.N.apk (tableta) si TabAudio-Rx-1.N.apk (telefon)
+      - name: Pregătește APK-urile
+        run: |
+          mkdir -p out
+          cp sender/build/outputs/apk/debug/sender-debug.apk   out/TabAudio-Tx-1.${{ github.run_number }}.apk
+          cp receiver/build/outputs/apk/debug/receiver-debug.apk out/TabAudio-Rx-1.${{ github.run_number }}.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tabaudio-apk
+          path: out/*.apk
+
+      # Câte un release separat pentru fiecare aplicație, cu titlu distinct, ca în Obtainium
+      # să meargă "Filter release titles by regex": TabAudio-Rx (telefon) / TabAudio-Tx (tabletă).
+      - name: Release Rx (telefon)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: rx-1.${{ github.run_number }}
+          name: TabAudio-Rx 1.${{ github.run_number }}
+          body: ${{ github.event.head_commit.message }}
+          files: out/TabAudio-Rx-*.apk
+          make_latest: false
+
+      - name: Release Tx (tabletă)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: tx-1.${{ github.run_number }}
+          name: TabAudio-Tx 1.${{ github.run_number }}
+          body: ${{ github.event.head_commit.message }}
+          files: out/TabAudio-Tx-*.apk
+          make_latest: true
