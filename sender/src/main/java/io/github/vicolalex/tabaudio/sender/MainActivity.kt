@@ -33,6 +33,7 @@ class MainActivity : Activity() {
     private lateinit var diag: TextView
     private val handler = Handler(Looper.getMainLooper())
     private var autoMode = false
+    private var phone: PhonePanel? = null
 
     private val tick = object : Runnable {
         override fun run() { refresh(); handler.postDelayed(this, 1000) }
@@ -76,7 +77,10 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ui = Ui(this, "#1565C0")
-        val col = ui.page("TabAudio Tx", "Streams this tablet's audio to your phone")
+        // tabletă în landscape: pagina Phone în stânga, setările în dreapta
+        phone = if (ui.wide()) PhonePanel(this, ui) else null
+        val col = phone?.let { ui.splitPage(it.view, "TabAudio Tx", "Streams this tablet's audio to your phone") }
+            ?: ui.page("TabAudio Tx", "Streams this tablet's audio to your phone")
         status = ui.Status(col)
         startBtn = ui.button(col, "Start", true) {
             if (SenderService.running)
@@ -84,7 +88,7 @@ class MainActivity : Activity() {
             else { saveCfg(); start() }
         }
 
-        ui.button(col, "📞  Phone – recent calls & contacts", false) {
+        if (phone == null) ui.button(col, "📞  Phone – recent calls & contacts", false) {
             startActivity(Intent(this, CallsActivity::class.java))
         }
 
@@ -135,8 +139,8 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onResume() { super.onResume(); handler.post(tick) }
-    override fun onPause() { super.onPause(); handler.removeCallbacks(tick) }
+    override fun onResume() { super.onResume(); handler.post(tick); phone?.onResume() }
+    override fun onPause() { super.onPause(); handler.removeCallbacks(tick); phone?.onPause() }
 
     private fun locationOn(): Boolean =
         getSystemService(android.location.LocationManager::class.java).isLocationEnabled

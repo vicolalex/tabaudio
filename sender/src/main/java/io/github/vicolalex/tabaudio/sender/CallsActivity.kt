@@ -18,9 +18,30 @@ import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
 
-/** Pagina de apeluri: istoricul și agenda telefonului, cu căutare; apăsarea sună de pe telefon. */
+/** Pagina de apeluri ca ecran separat (iconița „TA Phone” și ecranele înguste). */
 class CallsActivity : Activity() {
-    private lateinit var ui: Ui
+    private lateinit var panel: PhonePanel
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val ui = Ui(this, "#1565C0")
+        actionBar?.hide()
+        window.statusBarColor = ui.bg; window.navigationBarColor = ui.bg
+        panel = PhonePanel(this, ui)
+        setContentView(LinearLayout(this).apply {
+            setBackgroundColor(ui.bg); gravity = Gravity.CENTER_HORIZONTAL
+            addView(panel.view, LinearLayout.LayoutParams(minOf(ui.dp(900), resources.displayMetrics.widthPixels), ViewGroup.LayoutParams.MATCH_PARENT))
+            ui.insets(this)
+        })
+    }
+
+    override fun onResume() { super.onResume(); panel.onResume() }
+    override fun onPause() { super.onPause(); panel.onPause() }
+}
+
+/** Istoricul și agenda telefonului, cu căutare; apăsarea sună de pe telefon. Folosit și în Tx (panoul stâng). */
+class PhonePanel(private val act: Activity, private val ui: Ui) {
+    val view: View
     private lateinit var list: ListView
     private lateinit var search: EditText
     private lateinit var info: TextView
@@ -36,37 +57,33 @@ class CallsActivity : Activity() {
 
     private val onData: () -> Unit = { render() }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        ui = Ui(this, "#1565C0")
-        actionBar?.hide()
-        window.statusBarColor = ui.bg; window.navigationBarColor = ui.bg
-        val root = LinearLayout(this).apply {
+    init {
+        val root = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(ui.bg)
             setPadding(ui.dp(16), ui.dp(20), ui.dp(16), 0)
         }
         // antet: titlu + reîmprospătare
-        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(TextView(this).apply {
+        val head = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(TextView(act).apply {
             text = "Phone"; textSize = 26f; setTypeface(typeface, Typeface.BOLD); setTextColor(ui.text)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        head.addView(TextView(this).apply {
+        head.addView(TextView(act).apply {
             text = "⟳"; textSize = 26f; setTextColor(ui.accent); setPadding(ui.dp(12), 0, ui.dp(4), 0)
             setOnClickListener { refresh(true) }
         })
         root.addView(head)
-        info = TextView(this).apply { textSize = 13f; setTextColor(ui.sub); setPadding(0, ui.dp(2), 0, ui.dp(10)) }
+        info = TextView(act).apply { textSize = 13f; setTextColor(ui.sub); setPadding(0, ui.dp(2), 0, ui.dp(10)) }
         root.addView(info)
 
         // file: Recente / Agendă
-        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val tabs = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
         tabRecent = tab("Recent") { showContacts = false; render() }
         tabContacts = tab("Contacts") { showContacts = true; render() }
         tabs.addView(tabRecent, LinearLayout.LayoutParams(0, ui.dp(44), 1f).apply { marginEnd = ui.dp(6) })
         tabs.addView(tabContacts, LinearLayout.LayoutParams(0, ui.dp(44), 1f).apply { marginStart = ui.dp(6) })
         root.addView(tabs)
 
-        search = EditText(this).apply {
+        search = EditText(act).apply {
             hint = "Search name or number"; isSingleLine = true; textSize = 16f
             setTextColor(ui.text); setHintTextColor(ui.sub)
             background = GradientDrawable().apply { setColor(ui.card); cornerRadius = ui.dp(12).toFloat(); setStroke(ui.dp(1), ui.line) }
@@ -81,29 +98,24 @@ class CallsActivity : Activity() {
             topMargin = ui.dp(12); bottomMargin = ui.dp(8)
         })
 
-        list = ListView(this).apply {
+        list = ListView(act).apply {
             divider = null; dividerHeight = 0; isFastScrollEnabled = true
             adapter = Adapter()
             setOnItemClickListener { _, _, pos, _ -> onTap(rows[pos]) }
         }
         root.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        setContentView(LinearLayout(this).apply {
-            setBackgroundColor(ui.bg); gravity = Gravity.CENTER_HORIZONTAL
-            addView(root, LinearLayout.LayoutParams(minOf(ui.dp(900), resources.displayMetrics.widthPixels), ViewGroup.LayoutParams.MATCH_PARENT))
-            ui.insets(this)
-        })
+        view = root
     }
 
-    override fun onResume() {
-        super.onResume()
+    fun onResume() {
         PhoneBook.listen(onData)
         refresh(PhoneBook.calls.isEmpty() && PhoneBook.contacts.isEmpty())
         render()
     }
 
-    override fun onPause() { super.onPause(); PhoneBook.unlisten(onData) }
+    fun onPause() { PhoneBook.unlisten(onData) }
 
-    private fun tab(label: String, f: () -> Unit) = Button(this).apply {
+    private fun tab(label: String, f: () -> Unit) = Button(act).apply {
         text = label; isAllCaps = false; textSize = 15f; stateListAnimator = null
         setOnClickListener { f() }
     }
@@ -118,7 +130,7 @@ class CallsActivity : Activity() {
 
     private fun refresh(toast: Boolean) {
         val ok = PhoneBook.request()
-        if (!ok && toast) Toast.makeText(this, "Phone not connected", Toast.LENGTH_SHORT).show()
+        if (!ok && toast) Toast.makeText(act, "Phone not connected", Toast.LENGTH_SHORT).show()
     }
 
     private fun norm(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
@@ -160,7 +172,7 @@ class CallsActivity : Activity() {
             is Row.P -> when (r.p.numbers.size) {
                 0 -> {}
                 1 -> confirmDial(r.p.name, r.p.numbers[0].number)
-                else -> AlertDialog.Builder(this).setTitle(r.p.name)
+                else -> AlertDialog.Builder(act).setTitle(r.p.name)
                     .setItems(r.p.numbers.map { "${it.label}: ${it.number}" }.toTypedArray()) { _, i -> dial(r.p.numbers[i].number) }
                     .show()
             }
@@ -168,7 +180,7 @@ class CallsActivity : Activity() {
     }
 
     private fun confirmDial(name: String, number: String) {
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(act)
             .setTitle("Call $name?")
             .setMessage(number)
             .setPositiveButton("📞 Call") { _, _ -> dial(number) }
@@ -177,8 +189,8 @@ class CallsActivity : Activity() {
     }
 
     private fun dial(number: String) {
-        if (!PhoneBook.dial(number)) Toast.makeText(this, "Phone not connected", Toast.LENGTH_SHORT).show()
-        else Toast.makeText(this, "Calling $number…", Toast.LENGTH_SHORT).show()
+        if (!PhoneBook.dial(number)) Toast.makeText(act, "Phone not connected", Toast.LENGTH_SHORT).show()
+        else Toast.makeText(act, "Calling $number…", Toast.LENGTH_SHORT).show()
     }
 
     private inner class Adapter : BaseAdapter() {
@@ -223,7 +235,7 @@ class CallsActivity : Activity() {
             return v
         }
 
-        private fun build(): LinearLayout = LinearLayout(this@CallsActivity).apply {
+        private fun build(): LinearLayout = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(ui.dp(4), ui.dp(10), ui.dp(4), ui.dp(10))
             addView(TextView(context).apply {

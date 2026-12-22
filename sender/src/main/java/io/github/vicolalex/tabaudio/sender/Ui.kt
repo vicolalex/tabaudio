@@ -40,6 +40,40 @@ class Ui(private val a: Activity, accentHex: String) {
         if (stroke != null) setStroke(dp(1), stroke)
     }
 
+    /** Ecran lat (tableta în landscape): telefonul în stânga, setările în dreapta. */
+    fun wide(): Boolean = a.resources.configuration.screenWidthDp >= 900
+
+    /** Două panouri: [left] (ex. pagina Phone) și coloana de setări în dreapta, cu derulare proprie. */
+    fun splitPage(left: View, title: String, subtitle: String): LinearLayout {
+        a.actionBar?.hide()
+        a.window.statusBarColor = bg
+        a.window.navigationBarColor = bg
+        if (!night) a.window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        val col = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(20), dp(20), dp(24))
+        }
+        col.addView(TextView(a).apply {
+            this.text = title; textSize = 26f; setTypeface(typeface, Typeface.BOLD); setTextColor(this@Ui.text)
+        })
+        col.addView(TextView(a).apply {
+            this.text = subtitle; textSize = 14f; setTextColor(sub); setPadding(0, dp(2), 0, dp(12))
+        })
+        val root = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL; setBackgroundColor(bg)
+            addView(left, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+            addView(View(a).apply { setBackgroundColor(line) }, LinearLayout.LayoutParams(dp(1), ViewGroup.LayoutParams.MATCH_PARENT).apply {
+                topMargin = dp(20); bottomMargin = dp(20)
+            })
+            addView(ScrollView(a).apply { isFillViewport = true; addView(col) },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+            insets(this)
+        }
+        a.setContentView(root)
+        return col
+    }
+
     /** Pagina: titlu, subtitlu și coloana în care se adaugă cardurile. */
     fun page(title: String, subtitle: String): LinearLayout {
         a.actionBar?.hide()
