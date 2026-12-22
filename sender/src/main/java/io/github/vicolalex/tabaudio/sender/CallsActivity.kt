@@ -87,7 +87,10 @@ class CallsActivity : Activity() {
             setOnItemClickListener { _, _, pos, _ -> onTap(rows[pos]) }
         }
         root.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        setContentView(root)
+        setContentView(LinearLayout(this).apply {
+            setBackgroundColor(ui.bg); addView(root, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            ui.insets(this)
+        })
     }
 
     override fun onResume() {

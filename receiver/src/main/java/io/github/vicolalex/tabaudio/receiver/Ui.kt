@@ -57,8 +57,23 @@ class Ui(private val a: Activity, accentHex: String) {
         col.addView(TextView(a).apply {
             this.text = subtitle; textSize = 14f; setTextColor(sub); setPadding(0, dp(2), 0, dp(12))
         })
-        a.setContentView(ScrollView(a).apply { setBackgroundColor(bg); isFillViewport = true; addView(col) })
+        a.setContentView(ScrollView(a).apply { setBackgroundColor(bg); isFillViewport = true; addView(col); insets(this) })
         return col
+    }
+
+    /** Android 15 desenează aplicația sub barele sistemului: adăugăm spațiu cât ocupă ele (și tastatura). */
+    fun insets(v: View) {
+        v.setOnApplyWindowInsetsListener { view, ins ->
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                val b = ins.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.ime())
+                view.setPadding(b.left, b.top, b.right, b.bottom)
+            } else {
+                @Suppress("DEPRECATION")
+                view.setPadding(ins.systemWindowInsetLeft, ins.systemWindowInsetTop, ins.systemWindowInsetRight, ins.systemWindowInsetBottom)
+            }
+            ins
+        }
+        v.requestApplyInsets()
     }
 
     /** Card cu titlu opțional; întoarce containerul pentru rânduri. */
@@ -74,7 +89,9 @@ class Ui(private val a: Activity, accentHex: String) {
             setPadding(dp(16), dp(6), dp(16), dp(6))
             elevation = if (night) 0f else dp(1).toFloat()
         }
-        parent.addView(c, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        parent.addView(c, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            if (title == null) topMargin = dp(12)
+        })
         return c
     }
 
