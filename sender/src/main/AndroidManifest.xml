@@ -80,6 +80,22 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <!-- pagina de apeluri, cu iconiță proprie în lansator -->
+        <activity
+            android:name=".CallsActivity"
+            android:exported="true"
+            android:label="TA Phone"
+            android:icon="@mipmap/ic_phone"
+            android:roundIcon="@mipmap/ic_phone"
+            android:taskAffinity=".calls"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".TxA11y"
             android:exported="true"

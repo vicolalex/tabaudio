@@ -142,7 +142,12 @@ class NotifService : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         if (calls.remove(sbn.key) != null) {
             lastSent.remove(sbn.key)
-            thread { ReceiverService.sendJson(JSONObject().put("t", "call_end").put("key", sbn.key).toString()) }
+            thread {
+                ReceiverService.sendJson(JSONObject().put("t", "call_end").put("key", sbn.key).toString())
+                // istoricul s-a schimbat: îl retrimitem tabletei după ce aplicația Telefon îl salvează
+                Thread.sleep(2500)
+                ReceiverService.sendJson(PhoneData.callLog(this))
+            }
             return
         }
         if (sbn.packageName !in Cfg.notifApps(this)) return

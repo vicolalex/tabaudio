@@ -84,6 +84,10 @@ class MainActivity : Activity() {
             else { saveCfg(); start() }
         }
 
+        ui.button(col, "📞  Phone – recent calls & contacts", false) {
+            startActivity(Intent(this, CallsActivity::class.java))
+        }
+
         val conn = ui.card(col, "Connection")
         name = ui.field(conn, "Wi-Fi Direct group name (same as on the phone, starts with DIRECT-xy)", Cfg.name(this)) { saveCfg() }
         pass = ui.field(conn, "Password – shown in TabAudio Rx on your phone", Cfg.pass(this), visiblePassword = true) { saveCfg() }

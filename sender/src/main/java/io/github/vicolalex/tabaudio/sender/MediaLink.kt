@@ -246,6 +246,7 @@ class MediaLink(private val ctx: Context, private val handler: Handler) {
                 out = OutputStreamWriter(s.getOutputStream(), Charsets.UTF_8)
                 ctrlConnected = true
                 handler.post { send(true) }        // starea curenta, cu coperta
+                PhoneBook.request()
                 val r = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8))
                 while (!stopped) {
                     val line = r.readLine() ?: break
@@ -258,6 +259,7 @@ class MediaLink(private val ctx: Context, private val handler: Handler) {
                             "notif_rm" -> handler.post { PhoneNotifs.remove(ctx, j.optString("key")) }
                             "call" -> handler.post { PhoneCall.show(ctx, j) }
                             "call_end" -> handler.post { PhoneCall.end(ctx, j.optString("key")) }
+                            "calllog", "contacts", "dial_ok" -> PhoneBook.handle(j)
                             "reply_ok" -> handler.post {
                                 PhoneNotifs.status(
                                     ctx, j.optString("key"),

@@ -722,6 +722,13 @@ class ReceiverService : Service() {
                         }
                         // butoanele de apel de pe tabletă
                         "call_cmd" -> NotifService.instance?.callCmd(j.optString("key"), j.optString("cmd"))
+                        // pagina de apeluri de pe tabletă
+                        "calllog_req" -> thread { sendLine(PhoneData.callLog(this)) }
+                        "contacts_req" -> thread { sendLine(PhoneData.contacts(this)) }
+                        "dial" -> {
+                            val ok = PhoneData.dial(this, j.optString("number"))
+                            sendLine(JSONObject().put("t", "dial_ok").put("ok", ok).put("number", j.optString("number")).toString())
+                        }
                     }
                 } catch (e: Exception) {
                     Log.w(TAG, "json", e)
