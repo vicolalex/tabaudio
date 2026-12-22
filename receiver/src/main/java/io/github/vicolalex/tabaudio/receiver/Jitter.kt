@@ -57,5 +57,5 @@ class Jitter {
         map.clear(); next = -1; maxSeq = -1
     }
 
-    fun stats() = "pierdute $lost, refăcute din redundanță $recovered, întârziate $late, goluri $underruns, sărite $skipped"
+    fun stats() = "lost $lost, recovered $recovered, late $late, gaps $underruns, skipped $skipped"
 }

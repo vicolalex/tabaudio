@@ -63,7 +63,7 @@ object AdbCapture {
         val now = d.shell("settings --user $user get secure enabled_accessibility_services").output.trim()
         val dump = d.shell("dumpsys accessibility | grep -i -E 'tabaudio|Bound services|Enabled services' | head -5").output
             .trim().replace('\n', ' ').take(200)
-        return "user $user, setare: ${now.take(120)}; dumpsys: $dump"
+        return "user $user, setting: ${now.take(120)}; dumpsys: $dump"
     }
 
     /** Conexiune adb scurtă pentru alte operații (ex. SpotifyAuto). */
@@ -81,7 +81,7 @@ object AdbCapture {
             try {
                 d = connect(kp)
                 if (d.shell("echo ok").output.trim() == "ok") return d
-                throw IllegalStateException("răspuns neașteptat")
+                throw IllegalStateException("unexpected reply")
             } catch (e: Exception) {
                 runCatching { d?.close() }
                 log("adb $i/$attempts: ${e.javaClass.simpleName} ${e.message ?: ""}")
@@ -95,7 +95,7 @@ object AdbCapture {
     private fun ensureNotRoot(d0: Dadb, kp: AdbKeyPair, stop: () -> Boolean, log: (String) -> Unit): Dadb? {
         val uid = d0.shell("id -u").output.trim()
         if (uid != "0") return d0
-        log("adbd e root – îl trec pe non-root")
+        log("adbd is root – switching to non-root")
         try { d0.open("unroot:").use { runCatching { it.source.readUtf8() } } } catch (_: Exception) {}
         runCatching { d0.close() }
         Thread.sleep(4_000)
@@ -117,8 +117,8 @@ object AdbCapture {
         // 30 x VOLUME_UP intr-o singura comanda
         runCatching { d.shell("input keyevent " + List(30) { "24" }.joinToString(" ")) }
         val after = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
-        volumeInfo = "$before → $after din $max"
-        log("volum: $volumeInfo")
+        volumeInfo = "$before → $after of $max"
+        log("volume: $volumeInfo")
     }
 
     /** Conexiune adb separata doar pentru volum (folosita din nou la ~1 min dupa pornire). */
@@ -149,7 +149,7 @@ object AdbCapture {
         val logger: (String) -> Unit = { lastLog = it; log(it) }
         val kp = keyPair(ctx)
         var d = connectWithRetry(kp, attempts, stop, logger) ?: run {
-            logger("nu mă pot conecta la adbd pe $HOST:$PORT (persist.adb.tcp.port=5555?)")
+            logger("cannot connect to adbd at $HOST:$PORT (persist.adb.tcp.port=5555?)")
             return false
         }
         var shell: AdbStream? = null
@@ -202,10 +202,10 @@ object AdbCapture {
                 try { audio = d.open("localabstract:$name"); break } catch (_: Exception) { Thread.sleep(250) }
             }
             if (audio == null) {
-                logger("scrcpy nu a deschis socketul audio")
+                logger("scrcpy did not open the audio socket")
                 return false
             }
-            logger("captură sistem pornită")
+            logger("system capture started")
             SpotifyAuto.startOnce(ctx, stop)
             // Volumul se tine separat pe fiecare iesire: abia acum sunetul merge prin captura
             // (remote submix), deci abia acum are sens sa-l punem la 100%. Inca o data dupa 20 s.
@@ -226,7 +226,7 @@ object AdbCapture {
             if (!stop()) logger("fluxul scrcpy s-a terminat")
             return true
         } catch (e: Exception) {
-            logger("EROARE captură: ${e.javaClass.simpleName} ${e.message ?: ""}")
+            logger("Capture ERROR: ${e.javaClass.simpleName} ${e.message ?: ""}")
             return true
         } finally {
             runCatching { shell?.close() }

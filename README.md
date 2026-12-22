@@ -1,6 +1,6 @@
 # TabAudio
 
-**EN:** Streams all audio from an Android tablet mounted in a car (e.g. a Tesla) to your phone over Wi-Fi Direct; the phone plays it to the car over its normal Bluetooth connection. Phone calls stay native on the phone and pause the tablet audio. Also: car media buttons control the tablet, song title/cover shown in the car, phone notifications (with reply) and incoming calls (answer/decline) shown on the tablet. The UI is in Romanian.
+**EN:** Streams all audio from an Android tablet mounted in a car (e.g. a Tesla) to your phone over Wi-Fi Direct; the phone plays it to the car over its normal Bluetooth connection. Phone calls stay native on the phone and pause the tablet audio. Also: car media buttons control the tablet, song title/cover shown in the car, phone notifications (with reply) and incoming calls (answer/decline) shown on the tablet. The apps are in English; this README is mostly in Romanian.
 
 ---
 

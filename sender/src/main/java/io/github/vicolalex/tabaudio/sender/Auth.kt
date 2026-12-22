@@ -45,7 +45,7 @@ object Auth {
     fun client(s: Socket, pass: String): ByteArray {
         val inp = DataInputStream(s.getInputStream())
         val m = ByteArray(4).also { inp.readFully(it) }
-        require(String(m) == MAGIC) { "telefonul are o versiune veche (actualizează Rx)" }
+        require(String(m) == MAGIC) { "the phone runs an old version (update Rx)" }
         val nonce = ByteArray(16).also { inp.readFully(it) }
         s.getOutputStream().apply { write(hmac(pass, nonce)); flush() }
         return nonce

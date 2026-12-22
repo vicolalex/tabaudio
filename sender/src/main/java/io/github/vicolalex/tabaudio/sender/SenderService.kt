@@ -42,7 +42,7 @@ class SenderService : Service() {
         const val EXTRA_FROM_BOOT = "from_boot"
 
         @Volatile var running = false
-        @Volatile var status = "Oprit"
+        @Volatile var status = "Stopped"
         @Volatile var navCaptured = false
         @Volatile var bytesSent = 0L
         @Volatile var lastP2pError: String? = null
@@ -62,7 +62,7 @@ class SenderService : Service() {
         }
 
         fun p2pReason(r: Int) = when (r) {
-            WifiP2pManager.ERROR -> "ERROR (permisiuni/locație?)"
+            WifiP2pManager.ERROR -> "ERROR (permissions/location?)"
             WifiP2pManager.P2P_UNSUPPORTED -> "P2P nesuportat"
             WifiP2pManager.BUSY -> "BUSY"
             WifiP2pManager.NO_SERVICE_REQUESTS -> "NO_SERVICE_REQUESTS"
@@ -113,7 +113,7 @@ class SenderService : Service() {
 
         if (Cfg.adbMode(this)) {
             // Captura prin adb local: nu e nevoie de MediaProjection, deci nici de dialog.
-            startForeground(1, Notif.build(this, "Pornesc captura prin adb…"),
+            startForeground(1, Notif.build(this, "Starting capture via adb…"),
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             startAdbCapture(intent?.getBooleanExtra(EXTRA_FROM_BOOT, false) == true)
             startNetwork()
@@ -132,10 +132,10 @@ class SenderService : Service() {
         if (Build.VERSION.SDK_INT >= 30 &&
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         ) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-        startForeground(1, Notif.build(this, "Pornesc…"), type)
+        startForeground(1, Notif.build(this, "Starting…"), type)
 
         if (data == null) {
-            status = "Lipsă token MediaProjection"
+            status = "Missing MediaProjection token"
             stopSelf(); return START_NOT_STICKY
         }
         val mp = try {
@@ -144,13 +144,13 @@ class SenderService : Service() {
             Log.e(TAG, "getMediaProjection", e); null
         }
         if (mp == null) {
-            status = "Captura refuzată"
+            status = "Capture denied"
             stopSelf(); return START_NOT_STICKY
         }
         projection = mp
         mp.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() {
-                status = "Captura oprită de sistem"
+                status = "Capture stopped by the system"
                 stopSelf()
             }
         }, main)
@@ -165,7 +165,7 @@ class SenderService : Service() {
     private fun startAdbCapture(fromBoot: Boolean) = thread(name = "tx-adb") {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO)
         if (fromBoot) {
-            AdbCapture.lastLog = "aștept 20 s să pornească adbd…"
+            AdbCapture.lastLog = "waiting 20 s for adbd to start…"
             Thread.sleep(20_000)
         }
         var first = true
@@ -212,7 +212,7 @@ class SenderService : Service() {
         if (now - lvlT >= 1000) {
             level = lvlAcc; lvlAcc = 0
             val secs = ((now - capStart) / 1000).coerceAtLeast(1)
-            captureStats = "${capBytes / 1024 * 1000 / (now - lvlT).coerceAtLeast(1)} KB/s, medie ${capTotal / 1024 / secs} KB/s (normal 187,5), max pauză: $capGapMax ms"
+            captureStats = "${capBytes / 1024 * 1000 / (now - lvlT).coerceAtLeast(1)} KB/s, avg ${capTotal / 1024 / secs} KB/s (normal 187.5), max gap: $capGapMax ms"
             capBytes = 0; capGapMax = 0
             lvlT = now
         }
@@ -320,14 +320,14 @@ class SenderService : Service() {
                 Log.w(TAG, "AudioRecord withNav=$withNav", e)
             }
         }
-        throw IllegalStateException("Nu pot crea AudioRecord (permisiunea RECORD_AUDIO?)")
+        throw IllegalStateException("Cannot create AudioRecord (RECORD_AUDIO permission?)")
     }
 
     private fun startCapture(mp: MediaProjection) = thread(name = "tx-capture") {
         val rec = try {
             buildRecord(mp)
         } catch (e: Exception) {
-            status = e.message ?: "Eroare captură"
+            status = e.message ?: "Capture error"
             main.post { stopSelf() }
             return@thread
         }
@@ -406,7 +406,7 @@ class SenderService : Service() {
             // poate suntem deja legati (sau tocmai s-a format grupul)
             var s = openSocket(2)
             if (s == null) {
-                setStatus("Caut telefonul (Wi-Fi Direct)…")
+                setStatus("Looking for the phone (Wi-Fi Direct)…")
                 // la fiecare a doua incercare curatam starea veche de Wi-Fi Direct
                 joinGroup(reset = attempt % 2 == 1)
                 attempt++
@@ -416,7 +416,7 @@ class SenderService : Service() {
             attempt = 0
             try {
                 val nonce = try { Auth.client(s, Cfg.pass(this)) } catch (e: Exception) {
-                    setStatus("Telefonul a refuzat conexiunea: ${e.message ?: "parolă greșită?"}")
+                    setStatus("Phone rejected the connection: ${e.message ?: "wrong password?"}")
                     try { s.close() } catch (_: Exception) {}
                     Thread.sleep(3000); continue
                 }
@@ -440,20 +440,20 @@ class SenderService : Service() {
                 sock = s
                 out = s.getOutputStream()
                 lastP2pError = null
-                setStatus("Conectat – trimit sunetul")
+                setStatus("Connected – streaming")
                 // Telefonul trimite un octet pe secunda; daca nu mai vine nimic, conexiunea e moarta.
                 val inp = s.getInputStream()
                 val o = s.getOutputStream()
                 var lastHb = 0L
                 while (!stopping && sock === s) {
-                    if (inp.read() < 0) throw IOException("închis de telefon")
+                    if (inp.read() < 0) throw IOException("closed by the phone")
                     val now = System.currentTimeMillis()
                     if (now - lastHb >= 1000) { o.write(1); o.flush(); lastHb = now }   // heartbeat spre telefon
                 }
             } catch (e: SocketTimeoutException) {
                 if (sock === s) dropConnection("timeout heartbeat")
             } catch (e: Exception) {
-                if (sock === s) dropConnection(e.message ?: "eroare")
+                if (sock === s) dropConnection(e.message ?: "error")
             } finally {
                 try { s.close() } catch (_: Exception) {}
             }
@@ -488,7 +488,7 @@ class SenderService : Service() {
         wakeLock?.let { if (it.isHeld) it.release() }
         wifiLock?.let { if (it.isHeld) it.release() }
         try { udp?.close() } catch (_: Exception) {}
-        if (!status.startsWith("Captura") && !status.startsWith("Nu pot")) status = "Oprit"
+        if (!status.startsWith("Capture") && !status.startsWith("Cannot")) status = "Stopped"
         super.onDestroy()
     }
 }

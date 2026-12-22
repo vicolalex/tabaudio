@@ -66,7 +66,7 @@ object Notif {
             .setContentText(text)
             .setOngoing(true)
             .setContentIntent(open)
-            .addAction(Notification.Action.Builder(null, "Oprește", stop).build())
+            .addAction(Notification.Action.Builder(null, "Stop", stop).build())
             .build()
     }
 

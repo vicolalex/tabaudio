@@ -60,7 +60,7 @@ class ReceiverService : Service() {
 
         @Volatile var running = false
         @Volatile var active = false
-        @Volatile var status = "Oprit"
+        @Volatile var status = "Stopped"
         @Volatile var level = 0
         @Volatile var kbReceived = 0L
         @Volatile var focus = "-"
@@ -69,7 +69,7 @@ class ReceiverService : Service() {
         @Volatile private var autoFixN = 0
         fun noteFix(why: String) {
             autoFixN++
-            autoFix = "$autoFixN (ultima: $why la " + java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date()) + ")"
+            autoFix = "$autoFixN (last: $why at " + java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date()) + ")"
         }
         @Volatile var lastCmd = "-"
         @Volatile var nowPlaying = "-"
@@ -141,9 +141,9 @@ class ReceiverService : Service() {
             instance = this
             am = getSystemService(AudioManager::class.java)
             p2p = getSystemService(WifiP2pManager::class.java)
-            channel = p2p.initialize(this, mainLooper) { setStatus("Wi-Fi Direct indisponibil") }
+            channel = p2p.initialize(this, mainLooper) { setStatus("Wi-Fi Direct unavailable") }
             setupSession()
-            startForeground(1, Notif.build(this, "Pornesc…", null, standby = true), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            startForeground(1, Notif.build(this, "Starting…", null, standby = true), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             registerBluetooth()
         }
         if (intent?.action == ACTION_START_MANUAL) manualActive = true
@@ -158,7 +158,7 @@ class ReceiverService : Service() {
         deactivate()
         session?.let { it.isActive = false; it.release() }
         session = null
-        status = "Oprit"
+        status = "Stopped"
         super.onDestroy()
     }
 
@@ -170,7 +170,7 @@ class ReceiverService : Service() {
         else if (!want && active) deactivate()
         if (!want) {
             if (mac == null) { stopSelf(); return }
-            setStatus("Aștept conectarea la ${Cfg.teslaName(this) ?: mac}")
+            setStatus("Waiting for ${Cfg.teslaName(this) ?: mac}")
         }
     }
 
@@ -268,7 +268,7 @@ class ReceiverService : Service() {
 
     private fun createGroup() {
         val ch = channel ?: return
-        setStatus("Creez grupul Wi-Fi Direct…")
+        setStatus("Creating the Wi-Fi Direct group…")
         p2p.removeGroup(ch, object : WifiP2pManager.ActionListener {
             override fun onSuccess() { main.postDelayed({ doCreateGroup() }, 1000) }
             override fun onFailure(reason: Int) { main.postDelayed({ doCreateGroup() }, 500) }
@@ -291,9 +291,9 @@ class ReceiverService : Service() {
             )
             .build()
         p2p.createGroup(ch, cfg, object : WifiP2pManager.ActionListener {
-            override fun onSuccess() { if (client == null) setStatus("Aștept tableta…") }
+            override fun onSuccess() { if (client == null) setStatus("Waiting for the tablet…") }
             override fun onFailure(reason: Int) {
-                setStatus("Eroare grup Wi-Fi Direct ($reason) – Wi-Fi e pornit? Reîncerc…")
+                setStatus("Wi-Fi Direct group error ($reason) – is Wi-Fi on? Retrying…")
                 main.postDelayed({ if (active) createGroup() }, 5000)
             }
         })
@@ -320,7 +320,7 @@ class ReceiverService : Service() {
                     // întâi autentificarea: un străin nu are voie nici măcar să deconecteze tableta
                     val nonce = Auth.server(s, Cfg.pass(this))
                     if (nonce == null || !(active && gen == g)) {
-                        authFails++; setStatus("Conexiune respinsă (parolă greșită) – verifică parola din Tx")
+                        authFails++; setStatus("Connection rejected (wrong password) – check the password in Tx")
                         try { s.close() } catch (_: Exception) {}
                         return@thread
                     }
@@ -331,7 +331,7 @@ class ReceiverService : Service() {
                 }
             }
         } catch (e: Exception) {
-            if (active && gen == g) setStatus("Eroare server audio: ${e.message}")
+            if (active && gen == g) setStatus("Audio server error: ${e.message}")
         }
     }
 
@@ -375,7 +375,7 @@ class ReceiverService : Service() {
                     try { handleUdp(buf, pkt.length) } catch (e: Exception) { badPackets++ }
                 }
             } catch (e: Exception) {
-                if (active && gen == g) { Log.w(TAG, "udp", e); noteFix("UDP refăcut") }
+                if (active && gen == g) { Log.w(TAG, "udp", e); noteFix("UDP restarted") }
             } finally {
                 try { ds.close() } catch (_: Exception) {}
             }
@@ -427,7 +427,7 @@ class ReceiverService : Service() {
             val inp = DataInputStream(BufferedInputStream(s.getInputStream()))
             val magic = ByteArray(4).also { inp.readFully(it) }
             val proto = String(magic)
-            require(proto == "TAB2" || proto == "TAB3" || proto == "TAB4" || proto == "TAB5") { "protocol necunoscut (actualizează ambele aplicații)" }
+            require(proto == "TAB2" || proto == "TAB3" || proto == "TAB4" || proto == "TAB5") { "unknown protocol (update both apps)" }
             val rate = inp.readInt()
             val channels = inp.readShort().toInt()
             val bits = inp.readShort().toInt()
@@ -480,7 +480,7 @@ class ReceiverService : Service() {
             bootInfo = ""
             track = t
             main.post { requestFocus(); setPlaying(true) }
-            setStatus("Tableta conectată – redau")
+            setStatus("Tablet connected – playing")
 
             // Paznic din afara buclei: dacă playerul nu mai avansează, write() rămâne blocat
             // (nimic nu se mai actualizează în buclă). Îl deblocăm și refacem sesiunea.
@@ -499,9 +499,9 @@ class ReceiverService : Service() {
                     if (playAllowed && gotAudio && h == last) {
                         if (++still == 2) try { tw.play() } catch (_: Exception) {}
                         if (still >= 4) {
-                            Log.w(TAG, "player blocat (state=${tw.playState}), refac sesiunea")
-                            setStatus("Player blocat – reconectez")
-                            noteFix("player blocat")
+                            Log.w(TAG, "player stuck (state=${tw.playState}), restarting session")
+                            setStatus("Player stuck – reconnecting")
+                            noteFix("player stuck")
                             try { s.close() } catch (_: Exception) {}
                             try { tw.pause(); tw.flush() } catch (_: Exception) {}
                             break
@@ -520,7 +520,7 @@ class ReceiverService : Service() {
             val warm = txUptime < 300
             var targetMs = if (warm) maxOf(baseTargetMs * 2, 1000) else baseTargetMs
             var target = targetMs / pktMs                 // pachete strânse înainte de redare
-            if (warm) bootInfo = "tableta pornită de ${txUptime} s: buffer ${targetMs} ms în primele 60 s"
+            if (warm) bootInfo = "tablet up for ${txUptime} s: ${targetMs} ms buffer for the first 60 s"
             // Bufferul REAL = pachetele din jitter + ce e deja scris în AudioTrack și încă neredat.
             // (Versiunea anterioară se uita doar la jitter: AudioTrack își "înghițea" pachetele,
             // jitter-ul părea gol, iar noi opream scrierea degeaba -> goluri.)
@@ -618,9 +618,9 @@ class ReceiverService : Service() {
                     val head = t.playbackHeadPosition.toLong() and 0xffffffffL
                     if (playAllowed && head == lastHead) {
                         if (++stallSec >= 3) {
-                            Log.w(TAG, "redare blocată (state=${t.playState}), refac sesiunea")
-                            setStatus("Redare blocată – reconectez")
-                            noteFix("redare blocată")
+                            Log.w(TAG, "playback stalled (state=${t.playState}), restarting session")
+                            setStatus("Playback stalled – reconnecting")
+                            noteFix("playback stalled")
                             try { s.close() } catch (_: Exception) {}
                         } else if (t.playState != AudioTrack.PLAYSTATE_PLAYING) try { t.play() } catch (_: Exception) {}
                     } else stallSec = 0
@@ -648,7 +648,7 @@ class ReceiverService : Service() {
                     kbReceived = jitter.bytes / 1024
                     val rate = (jitter.bytes - lastBytes) / 1024; lastBytes = jitter.bytes
                     val secs = ((System.currentTimeMillis() - sessStart) / 1000).coerceAtLeast(1)
-                    netStats = jitter.stats() + "\nPrimesc: $rate KB/s, medie ${jitter.bytes / 1024 / secs} KB/s (${if (dec != null) "Opus ~20" else "PCM 187,5"}), max pauză: $maxGapWin ms" + (if (badPackets > 0) ", pachete invalide: $badPackets" else "")
+                    netStats = jitter.stats() + "\nReceiving: $rate KB/s, avg ${jitter.bytes / 1024 / secs} KB/s (${if (dec != null) "Opus ~20" else "PCM 187.5"}), max gap: $maxGapWin ms" + (if (badPackets > 0) ", invalid packets: $badPackets" else "")
                     maxGapWin = 0
                 }
                 val w = t.write(d, 0, d.size)     // blocant: dă ritmul redării
@@ -656,9 +656,9 @@ class ReceiverService : Service() {
                 else if (w < 0) {
                     // playerul a murit (ex. după un apel Bluetooth, sistemul refăcuse ruta audio):
                     // scrierile eșuează instant, datele „curg” dar nu se aude nimic -> sesiune nouă
-                    Log.w(TAG, "AudioTrack.write = $w, refac sesiunea")
-                    setStatus("Player audio pierdut ($w) – reconectez")
-                    noteFix("player pierdut $w")
+                    Log.w(TAG, "AudioTrack.write = $w, restarting session")
+                    setStatus("Audio player lost ($w) – reconnecting")
+                    noteFix("player lost $w")
                     try { s.close() } catch (_: Exception) {}
                 }
             }
@@ -673,7 +673,7 @@ class ReceiverService : Service() {
             if (client === s) {
                 client = null
                 main.post { abandonFocus(); setPlaying(false) }
-                if (active) setStatus("Aștept tableta…")
+                if (active) setStatus("Waiting for the tablet…")
             }
         }
     }
@@ -774,7 +774,7 @@ class ReceiverService : Service() {
         // In timpul unui apel (focus pierdut temporar) nu trimitem nimic tabletei
         if (focus.startsWith("LOSS_TRANSIENT")) return
         lastCmd = cmd.uppercase()
-        thread { if (!sendCtrl(cmd)) lastCmd = "${cmd.uppercase()} (tableta nu e conectată)" }
+        thread { if (!sendCtrl(cmd)) lastCmd = "${cmd.uppercase()} (tablet not connected)" }
     }
 
     private fun setupSession() {
@@ -810,7 +810,7 @@ class ReceiverService : Service() {
     private fun applyMetadata() {
         val ms = session ?: return
         val b = MediaMetadata.Builder()
-            .putString(MediaMetadata.METADATA_KEY_TITLE, mTitle.ifEmpty { "Tabletă" })
+            .putString(MediaMetadata.METADATA_KEY_TITLE, mTitle.ifEmpty { "Tablet" })
             .putString(MediaMetadata.METADATA_KEY_ARTIST, mArtist.ifEmpty { "TabAudio" })
             .putString(MediaMetadata.METADATA_KEY_ALBUM, mAlbum)
         if (mDuration > 0) b.putLong(MediaMetadata.METADATA_KEY_DURATION, mDuration)
@@ -842,8 +842,8 @@ class ReceiverService : Service() {
     private fun refreshAudioSession() {
         if (!active) return
         val c = client ?: return
-        Log.i(TAG, "mașina s-a reconectat: refac sesiunea audio")
-        noteFix("mașina reconectată")
+        Log.i(TAG, "car reconnected: restarting audio session")
+        noteFix("car reconnected")
         try { c.close() } catch (_: Exception) {}
     }
 
@@ -869,22 +869,22 @@ class ReceiverService : Service() {
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
             AudioManager.AUDIOFOCUS_GAIN -> {
-                focus = "GAIN (redau)"
+                focus = "GAIN (playing)"
                 playAllowed = true
                 track?.play()
-                if (client != null) setStatus("Tableta conectată – redau")
+                if (client != null) setStatus("Tablet connected – playing")
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {   // apel, asistent vocal etc.
-                focus = "LOSS_TRANSIENT (pauză)"
+                focus = "LOSS_TRANSIENT (paused)"
                 playAllowed = false
                 track?.let { it.pause(); it.flush() }
-                setStatus("Pauză (apel în curs)")
+                setStatus("Paused (call in progress)")
             }
             AudioManager.AUDIOFOCUS_LOSS -> {             // alt player a pornit pe telefon
                 focus = "LOSS (alt player)"
                 playAllowed = false
                 track?.let { it.pause(); it.flush() }
-                setStatus("Pauză (alt player) – reiau singur când se oprește")
+                setStatus("Paused (another player) – will resume when it stops")
                 main.removeCallbacks(reclaimFocus)
                 main.postDelayed(reclaimFocus, 3000)
             }
@@ -905,9 +905,9 @@ class ReceiverService : Service() {
             .build().also { focusReq = it }
         when (am.requestAudioFocus(req)) {
             AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> focusListener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
-            AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> { focus = "amânat (apel în curs)"; setStatus("Pauză (apel în curs) – pornesc după apel") }
+            AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> { focus = "delayed (call in progress)"; setStatus("Paused (call in progress) – resuming after the call") }
             AudioManager.AUDIOFOCUS_REQUEST_FAILED -> {
-                focus = "refuzat"; setStatus("Pauză (focus refuzat) – reîncerc")
+                focus = "denied"; setStatus("Paused (focus denied) – retrying")
                 main.removeCallbacks(retryFocus); main.postDelayed(retryFocus, 2000)
             }
         }

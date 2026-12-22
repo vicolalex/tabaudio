@@ -37,7 +37,7 @@
         android:label="TabAudio Tx"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:theme="@android:style/Theme.Material.Light.DarkActionBar">
+        android:theme="@android:style/Theme.DeviceDefault.DayNight">
 
         <activity
             android:name=".MainActivity"
@@ -55,7 +55,7 @@
             android:foregroundServiceType="mediaProjection|microphone|specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Retransmite sunetul tabletei catre telefon (captura prin adb local)" />
+                android:value="Streams the tablet audio to the phone (capture via local adb)" />
         </service>
 
         <service

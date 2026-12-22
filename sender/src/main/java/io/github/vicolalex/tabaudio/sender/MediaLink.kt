@@ -125,12 +125,12 @@ class MediaLink(private val ctx: Context, private val handler: Handler) {
             emptyList()
         }
         val list = all.filter { it.packageName != ctx.packageName }
-        sessionsInfo = if (all.isEmpty()) "nicio sesiune activă" else all.joinToString("; ") { c ->
+        sessionsInfo = if (all.isEmpty()) "no active session" else all.joinToString("; ") { c ->
             val st = when (c.playbackState?.state) {
-                PlaybackState.STATE_PLAYING -> "play"; PlaybackState.STATE_PAUSED -> "pauză"
+                PlaybackState.STATE_PLAYING -> "play"; PlaybackState.STATE_PAUSED -> "paused"
                 null -> "?"; else -> c.playbackState?.state.toString()
             }
-            val t = c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "fără titlu"
+            val t = c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "no title"
             "${c.packageName.substringAfterLast('.')}: $st, $t"
         }
         val best = list.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: list.firstOrNull()
@@ -149,7 +149,7 @@ class MediaLink(private val ctx: Context, private val handler: Handler) {
         lastCmd = cmd.uppercase()
         handler.post {
             val tc = controller?.transportControls
-            cmdPath = if (tc != null) "sesiune ${controller?.packageName}" else "taste media"
+            cmdPath = if (tc != null) "session ${controller?.packageName}" else "media keys"
             if (tc != null) {
                 when (cmd) {
                     "play" -> tc.play()
@@ -261,7 +261,7 @@ class MediaLink(private val ctx: Context, private val handler: Handler) {
                             "reply_ok" -> handler.post {
                                 PhoneNotifs.status(
                                     ctx, j.optString("key"),
-                                    if (j.optBoolean("ok")) "✓ Răspuns trimis" else "✗ Răspunsul nu a putut fi trimis"
+                                    if (j.optBoolean("ok")) "✓ Reply sent" else "✗ Reply could not be sent"
                                 )
                             }
                         }

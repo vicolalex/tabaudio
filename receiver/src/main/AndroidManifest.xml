@@ -32,7 +32,7 @@
         android:label="TabAudio Rx"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:theme="@android:style/Theme.Material.Light.DarkActionBar">
+        android:theme="@android:style/Theme.DeviceDefault.DayNight">
 
         <activity
             android:name=".MainActivity"
@@ -50,13 +50,13 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Asteapta masina si reda sunetul primit de la tableta" />
+                android:value="Waits for the car and plays the audio received from the tablet" />
         </service>
 
         <service
             android:name=".NotifService"
             android:exported="true"
-            android:label="TabAudio – notificări către tabletă"
+            android:label="TabAudio – notifications to the tablet"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

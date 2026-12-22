@@ -43,8 +43,8 @@ object PhoneNotifs {
         val nm = c.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CH) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CH, "Notificări de pe telefon", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Mesajele aplicațiilor alese pe telefon, cu răspuns direct"
+                NotificationChannel(CH, "Phone notifications", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Messages from the chosen phone apps, with direct reply"
                 }
             )
         }
@@ -92,10 +92,10 @@ object PhoneNotifs {
                 Intent(c, ReplyReceiver::class.java).putExtra(EXTRA_KEY, key),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE   // RemoteInput cere MUTABLE
             )
-            val input = RemoteInput.Builder(KEY_TEXT).setLabel("Răspunde…").build()
+            val input = RemoteInput.Builder(KEY_TEXT).setLabel("Reply…").build()
             b.addAction(
                 Notification.Action.Builder(
-                    Icon.createWithResource(c, android.R.drawable.ic_menu_send), "Răspunde", pi
+                    Icon.createWithResource(c, android.R.drawable.ic_menu_send), "Reply", pi
                 ).addRemoteInput(input).setAllowGeneratedReplies(true).build()
             )
         }
@@ -121,6 +121,6 @@ class ReplyReceiver : BroadcastReceiver() {
         val text = RemoteInput.getResultsFromIntent(i)?.getCharSequence(PhoneNotifs.KEY_TEXT)?.toString()
         if (text.isNullOrBlank()) return
         val sent = MediaLink.sendLine(JSONObject().put("t", "reply").put("key", key).put("text", text).toString())
-        PhoneNotifs.status(c, key, if (sent) "➜ Tu: $text (se trimite…)" else "✗ Telefonul nu e conectat")
+        PhoneNotifs.status(c, key, if (sent) "➜ You: $text (sending…)" else "✗ Phone not connected")
     }
 }

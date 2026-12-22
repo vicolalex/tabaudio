@@ -58,7 +58,7 @@ object Notif {
         // in asteptare: notificare minima (fara iconita in bara de stare)
         if (nm.getNotificationChannel(CH_STANDBY) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CH_STANDBY, "TabAudio – în așteptare", NotificationManager.IMPORTANCE_MIN)
+                NotificationChannel(CH_STANDBY, "TabAudio – standby", NotificationManager.IMPORTANCE_MIN)
             )
         }
         fun svc(action: String, req: Int) = PendingIntent.getService(
@@ -72,8 +72,8 @@ object Notif {
             .setContentIntent(
                 PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             )
-            .addAction(Notification.Action.Builder(null, "Reia sunetul", svc(ReceiverService.ACTION_RESUME, 1)).build())
-            .addAction(Notification.Action.Builder(null, "Oprește", svc(ReceiverService.ACTION_STOP, 2)).build())
+            .addAction(Notification.Action.Builder(null, "Resume audio", svc(ReceiverService.ACTION_RESUME, 1)).build())
+            .addAction(Notification.Action.Builder(null, "Stop", svc(ReceiverService.ACTION_STOP, 2)).build())
         // Cu sesiunea media atasata, telefonul arata controale media (play/next) – bun pentru test.
         if (token != null) b.setStyle(Notification.MediaStyle().setMediaSession(token))
         return b.build()

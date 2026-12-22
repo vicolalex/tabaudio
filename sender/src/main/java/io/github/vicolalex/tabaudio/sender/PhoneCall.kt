@@ -30,7 +30,7 @@ object PhoneCall {
     private fun channel(c: Context) {
         val nm = c.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CH) == null) {
-            nm.createNotificationChannel(NotificationChannel(CH, "Apeluri de pe telefon", NotificationManager.IMPORTANCE_HIGH).apply {
+            nm.createNotificationChannel(NotificationChannel(CH, "Phone calls", NotificationManager.IMPORTANCE_HIGH).apply {
                 // fără sunet: sunetul tabletei ajunge în mașină, iar mașina sună oricum
                 setSound(null, null)
                 enableVibration(false)
@@ -53,23 +53,23 @@ object PhoneCall {
         val key = j.optString("key")
         val ringing = j.optString("state") == "ringing"
         val name = j.optString("name")
-        val text = j.optString("text").ifBlank { if (ringing) "Apel primit" else "Apel în curs" }
+        val text = j.optString("text").ifBlank { if (ringing) "Incoming call" else "Call in progress" }
         val avatar = j.optString("avatar").takeIf { it.isNotEmpty() }?.let {
             try { Base64.decode(it, Base64.DEFAULT).let { b -> BitmapFactory.decodeByteArray(b, 0, b.size) } } catch (_: Exception) { null }
         }
         val b = Notification.Builder(c, CH)
             .setSmallIcon(Icon.createWithResource(c, android.R.drawable.sym_call_incoming))
-            .setContentTitle(if (ringing) "📞 $name" else "Apel cu $name")
+            .setContentTitle(if (ringing) "📞 $name" else "Call with $name")
             .setContentText(text)
             .setCategory(Notification.CATEGORY_CALL)
             .setOngoing(true)
             .setOnlyAlertOnce(!realert)
         avatar?.let { b.setLargeIcon(it) }
         if (ringing) {
-            b.addAction(action(c, key, "answer", "✅ Răspunde", 1))
-            b.addAction(action(c, key, "decline", "❌ Respinge", 2))
+            b.addAction(action(c, key, "answer", "✅ Answer", 1))
+            b.addAction(action(c, key, "decline", "❌ Decline", 2))
         } else {
-            b.addAction(action(c, key, "hangup", "❌ Închide", 3))
+            b.addAction(action(c, key, "hangup", "❌ Hang up", 3))
         }
         c.getSystemService(NotificationManager::class.java).notify(NID, b.build())
         // cât sună: reafișăm pop-up-ul la 8 s, ca să nu dispară înainte să apuci să răspunzi

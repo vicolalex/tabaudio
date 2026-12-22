@@ -25,7 +25,7 @@ object SpotifyAuto {
         if (done || !Cfg.spotifyAuto(ctx)) return
         done = true
         thread(name = "tx-spotify", isDaemon = true) {
-            try { run(ctx.applicationContext, stop) } catch (e: Exception) { set("eroare: ${e.message}") }
+            try { run(ctx.applicationContext, stop) } catch (e: Exception) { set("error: ${e.message}") }
         }
     }
 
@@ -33,8 +33,8 @@ object SpotifyAuto {
     fun testNow(ctx: Context) {
         thread(name = "tx-spotify-test", isDaemon = true) {
             // 8 s ca să te întorci la ecranul cu Spotify (side-by-side)
-            for (i in 8 downTo 1) { set("test: apăs pe Spotify în $i s – întoarce-te la ecranul cu Spotify"); Thread.sleep(1_000) }
-            try { openNowPlaying(ctx.applicationContext) { false } } catch (e: Exception) { set("eroare: ${e.message}") }
+            for (i in 8 downTo 1) { set("test: tapping Spotify in $i s – go back to the Spotify screen"); Thread.sleep(1_000) }
+            try { openNowPlaying(ctx.applicationContext) { false } } catch (e: Exception) { set("error: ${e.message}") }
         }
     }
 
@@ -42,9 +42,9 @@ object SpotifyAuto {
     private fun resumeRecent(ctx: Context): String {
         val svc = ctx.packageManager.queryIntentServices(
             android.content.Intent("android.media.browse.MediaBrowserService").setPackage(PKG), 0
-        ).firstOrNull()?.serviceInfo ?: return "Spotify nu are MediaBrowserService"
+        ).firstOrNull()?.serviceInfo ?: return "Spotify has no MediaBrowserService"
         val done = java.util.concurrent.CountDownLatch(1)
-        var res = "fără răspuns"
+        var res = "no reply"
         val main = android.os.Handler(android.os.Looper.getMainLooper())
         var browser: android.media.browse.MediaBrowser? = null
         main.post {
@@ -53,11 +53,11 @@ object SpotifyAuto {
                 object : android.media.browse.MediaBrowser.ConnectionCallback() {
                     override fun onConnected() {
                         res = try {
-                            MediaController(ctx, browser!!.sessionToken).transportControls.play(); "play trimis"
-                        } catch (e: Exception) { "eroare ${e.message}" }
+                            MediaController(ctx, browser!!.sessionToken).transportControls.play(); "play sent"
+                        } catch (e: Exception) { "error ${e.message}" }
                         done.countDown()
                     }
-                    override fun onConnectionFailed() { res = "conectare refuzată"; done.countDown() }
+                    override fun onConnectionFailed() { res = "connection refused"; done.countDown() }
                     override fun onConnectionSuspended() { done.countDown() }
                 }, hints).also { it.connect() }
         }
@@ -86,14 +86,14 @@ object SpotifyAuto {
         Thread.sleep(3_000)
 
         // 1. Spotify pornit?
-        set("aștept Spotify")
+        set("waiting for Spotify")
         // Nu pornim / nu aducem Spotify în față: ar strica afișarea side-by-side.
         for (i in 1..60) {                      // ~3 min
             if (stop()) return
             if (session(ctx) != null) break
             Thread.sleep(3_000)
         }
-        if (session(ctx) == null) { set("Spotify nu rulează – nu fac nimic"); return }
+        if (session(ctx) == null) { set("Spotify is not running – doing nothing"); return }
 
         // 2. play
         if (!playing(session(ctx))) {
@@ -115,26 +115,26 @@ object SpotifyAuto {
         if (!playing(session(ctx))) {
             // Spotify a pornit fără nimic în coadă.
             // a) „reluarea redării” ca în Android (MediaBrowser cu EXTRA_RECENT): ultima melodie ascultată
-            set("coada e goală – încerc reluarea ultimei melodii")
+            set("queue is empty – trying to resume the last track")
             val r = resumeRecent(ctx)
             for (i in 1..5) { if (stop()) return; if (playing(session(ctx))) break; Thread.sleep(2_000) }
             // b) link Spotify cu „:play” (pornește direct playlistul de rezervă)
             if (!playing(session(ctx))) {
                 val uri = spotifyUri(Cfg.spotifyFallback(ctx)) + ":play"
-                set("reluare: $r; pornesc $uri")
+                set("resume: $r; starting $uri")
                 AdbCapture.withAdb(ctx) {
                     val user = it.shell("am get-current-user").output.trim()
                     it.shell("am start --user $user -a android.intent.action.VIEW -d '$uri' $PKG")
                 }
                 for (i in 1..8) { if (stop()) return; if (playing(session(ctx))) break; Thread.sleep(2_000) }
-                if (!playing(session(ctx))) set("reluare: $r; nici linkul $uri n-a pornit redarea")
+                if (!playing(session(ctx))) set("resume: $r; link $uri did not start playback either")
             }
         }
         if (!playing(session(ctx))) {
             // poate pornește mai târziu (sau dai tu play): mai așteptăm 2 min, apoi deschidem ecranul melodiei
-            set("Spotify nu a pornit încă redarea – aștept")
+            set("Spotify has not started playing yet – waiting")
             for (i in 1..60) { if (stop()) return; if (playing(session(ctx))) break; Thread.sleep(2_000) }
-            if (!playing(session(ctx))) { set("Spotify nu a pornit redarea"); return }
+            if (!playing(session(ctx))) { set("Spotify did not start playback"); return }
         }
 
         // 3. ecranul melodiei: apăsăm pe mini-player acolo unde e acum (fereastra din split rămâne)
@@ -144,26 +144,26 @@ object SpotifyAuto {
 
     private fun openNowPlaying(ctx: Context, stop: () -> Boolean) {
         val user = AdbCapture.withAdb(ctx) { it.shell("am get-current-user").output.trim() } ?: "?"
-        set("caut mini-playerul…")
+        set("looking for the mini player…")
         val title = session(ctx)?.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
         // 1) serviciul de accesibilitate: vede și fereastra din split care nu e activă
         var a11yInfo = ""
         if (TxA11y.instance == null) {
-            a11yInfo = AdbCapture.withAdb(ctx) { AdbCapture.enableA11y(it) } ?: "adb indisponibil"
+            a11yInfo = AdbCapture.withAdb(ctx) { AdbCapture.enableA11y(it) } ?: "adb unavailable"
             for (k in 1..20) { if (TxA11y.instance != null) break; Thread.sleep(500) }
         }
         val a = TxA11y.instance
         if (a != null && !title.isNullOrBlank()) {
-            if (a.nowPlayingOpen(PKG)) { set("ecranul melodiei era deja deschis"); return }
+            if (a.nowPlayingOpen(PKG)) { set("now playing screen was already open"); return }
             for (i in 1..3) {
                 if (stop()) return
-                val r = try { a.clickNowPlaying(PKG, title) } catch (e: Exception) { "eroare ${e.message}" }
-                if (r.startsWith("apăsat")) { set("ecranul melodiei: $r"); return }
-                set("accesibilitate, încercarea $i: $r")
+                val r = try { a.clickNowPlaying(PKG, title) } catch (e: Exception) { "error ${e.message}" }
+                if (r.startsWith("tapped")) { set("now playing screen: $r"); return }
+                set("accessibility, attempt $i: $r")
                 Thread.sleep(2_000)
             }
         } else {
-            set(if (a == null) "serviciul de accesibilitate nu pornește ($a11yInfo)" else "fără titlu de melodie")
+            set(if (a == null) "accessibility service does not start ($a11yInfo)" else "no track title")
             Thread.sleep(500)
         }
         // 2) rezervă: uiautomator / dumpsys
@@ -173,15 +173,15 @@ object SpotifyAuto {
                 val xml = d.shell("uiautomator dump /data/local/tmp/ta_ui.xml >/dev/null 2>&1; cat /data/local/tmp/ta_ui.xml").output
                 // uiautomator vede doar fereastra activă; în split aceea poate fi cealaltă aplicație.
                 // Atunci căutăm bara în ierarhia de view-uri a Spotify (dumpsys) + poziția ferestrei.
-                val pt = findMiniPlayer(xml, title) ?: findInDumpsys(d) ?: return@withAdb "mini-player negăsit (" +
+                val pt = findMiniPlayer(xml, title) ?: findInDumpsys(d) ?: return@withAdb "mini player not found (" +
                     "uiautomator: ${xml.split("package=\"$PKG\"").size - 1} elemente Spotify; dumpsys: $dumpInfo)"
                 if (pt.first < 0) return@withAdb "open"
                 d.shell("input tap ${pt.first} ${pt.second}")
                 "ok"
             }
             if (r == "open") { set("ecranul melodiei era deja deschis"); return }
-            if (r == "ok") { set("am apăsat pe mini-player ($dumpInfo)"); return }
-            set("încercarea $i: ${r ?: "adb indisponibil"}" + if (a == null) "\nAccesibilitate: $a11yInfo" else "")
+            if (r == "ok") { set("tapped the mini player ($dumpInfo)"); return }
+            set("attempt $i: ${r ?: "adb unavailable"}" + if (a == null) "\nAccessibility: $a11yInfo" else "")
             Thread.sleep(3_000)
         }
     }
@@ -197,7 +197,7 @@ object SpotifyAuto {
         if (!top.contains("View Hierarchy:")) top = d.shell("dumpsys activity top").output
         val start = top.indexOf("ACTIVITY $PKG/").let { if (it < 0) top.indexOf("$PKG/") else it }
         if (start < 0 || !top.contains("View Hierarchy:")) {
-            dumpInfo = "fără ierarhie Spotify (${top.length} car.: ${top.take(80).replace('\n', ' ')})"; return null
+            dumpInfo = "no Spotify hierarchy (${top.length} chars: ${top.take(80).replace('\n', ' ')})"; return null
         }
         val lines = top.substring(start).lines()
 

@@ -62,7 +62,7 @@ class NotifService : NotificationListenerService() {
         calls[sbn.key] = CallInfo(answer, decline, hangup)
 
         val person = ex.getParcelable(Notification.EXTRA_CALL_PERSON, android.app.Person::class.java)
-        val name = person?.name?.toString() ?: ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "Apel"
+        val name = person?.name?.toString() ?: ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "Call"
         val text = ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
         val state = if (ringing) "ringing" else "ongoing"
         val sig = "call|$state|$name|$text"
@@ -74,7 +74,7 @@ class NotifService : NotificationListenerService() {
                 .put("name", name).put("text", text)
             avatar?.let { j.put("avatar", encode(it, 128, Bitmap.CompressFormat.JPEG)) }
             ReceiverService.sendJson(j.toString())
-            lastInfo = "apel ${if (ringing) "primit" else "în curs"}: $name"
+            lastInfo = "call ${if (ringing) "incoming" else "in progress"}: $name"
         }
     }
 
@@ -135,7 +135,7 @@ class NotifService : NotificationListenerService() {
             appIcon?.let { j.put("icon", encode(it, 96, Bitmap.CompressFormat.PNG)) }
             avatar?.let { j.put("avatar", encode(it, 128, Bitmap.CompressFormat.JPEG)) }
             val ok = ReceiverService.sendJson(j.toString())
-            lastInfo = "$label: ${if (ok) "trimisă" else "netrimisă"}"
+            lastInfo = "$label: ${if (ok) "sent" else "not sent"}"
         }
     }
 
@@ -161,11 +161,11 @@ class NotifService : NotificationListenerService() {
             val intent = Intent()
             RemoteInput.addResultsToIntent(inputs, intent, results)
             a.actionIntent.send(this, 0, intent)
-            lastInfo = "răspuns trimis"
+            lastInfo = "reply sent"
             true
         } catch (e: Exception) {
             Log.w(ReceiverService.TAG, "reply", e)
-            lastInfo = "răspuns eșuat: ${e.message}"
+            lastInfo = "reply failed: ${e.message}"
             false
         }
     }

@@ -33,7 +33,7 @@ class TxA11y : AccessibilityService() {
     /** Apasă pe titlul melodiei din bara de jos a Spotify. Întoarce o descriere a rezultatului. */
     fun clickNowPlaying(pkg: String, title: String): String {
         val roots = windows.mapNotNull { it.root }.filter { it.packageName == pkg }
-        if (roots.isEmpty()) return "fereastra Spotify nu e vizibilă (${windows.size} ferestre)"
+        if (roots.isEmpty()) return "Spotify window not visible (${windows.size} windows)"
         val hits = ArrayList<Pair<AccessibilityNodeInfo, Rect>>()
         for (r in roots) {
             val win = Rect().also { r.getBoundsInScreen(it) }
@@ -43,14 +43,14 @@ class TxA11y : AccessibilityService() {
                 if (n.isVisibleToUser && b.centerY() > win.centerY()) hits.add(n to b)
             }
         }
-        val (node, b) = hits.maxByOrNull { it.second.bottom } ?: return "titlul „$title” nu apare jos în Spotify"
+        val (node, b) = hits.maxByOrNull { it.second.bottom } ?: return "title "$title" not shown at the bottom of Spotify"
         var c: AccessibilityNodeInfo? = node
         while (c != null && !c.isClickable) c = c.parent
-        if (c != null && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "apăsat (click) la ${b.centerX()},${b.centerY()}"
+        if (c != null && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "tapped (click) at ${b.centerX()},${b.centerY()}"
         // fără element apăsabil: atingere la coordonate
         val p = Path().apply { moveTo(b.centerX().toFloat(), b.centerY().toFloat()) }
         val ok = dispatchGesture(GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null)
-        return if (ok) "apăsat (atingere) la ${b.centerX()},${b.centerY()}" else "atingerea a eșuat"
+        return if (ok) "tapped (gesture) at ${b.centerX()},${b.centerY()}" else "gesture failed"
     }
 }

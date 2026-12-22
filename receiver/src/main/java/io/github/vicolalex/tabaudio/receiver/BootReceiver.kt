@@ -12,7 +12,7 @@ class BootReceiver : BroadcastReceiver() {
         try {
             c.startForegroundService(Intent(c, ReceiverService::class.java))
         } catch (e: Exception) {
-            Log.w(ReceiverService.TAG, "nu pot porni la boot", e)
+            Log.w(ReceiverService.TAG, "cannot start at boot", e)
         }
     }
 }

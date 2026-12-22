@@ -10,155 +10,110 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.text.InputType
 import android.widget.Button
-import android.widget.CheckBox
+import android.widget.Switch
+import android.view.View
 import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 
 class MainActivity : Activity() {
 
     private val REQ_CAPTURE = 1
+    private lateinit var ui: Ui
     private lateinit var name: EditText
     private lateinit var pass: EditText
-    private lateinit var auto: CheckBox
-    private lateinit var adb: CheckBox
-    private lateinit var statusView: TextView
-    private val ui = Handler(Looper.getMainLooper())
+    private lateinit var passNote: TextView
+    private lateinit var auto: Switch
+    private lateinit var adb: Switch
+    private lateinit var status: Ui.Status
+    private lateinit var startBtn: Button
+    private lateinit var nowPlaying: TextView
+    private lateinit var lastCmd: TextView
+    private lateinit var spotifyInfo: TextView
+    private lateinit var diag: TextView
+    private val handler = Handler(Looper.getMainLooper())
     private var autoMode = false
 
     private val tick = object : Runnable {
-        override fun run() {
-            val kb = SenderService.bytesSent / 1024
-            statusView.text = buildString {
-                append("Versiune: ${runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull()}\n")
-                append("Stare: ${SenderService.status}\n")
-                if (Cfg.adbMode(this@MainActivity) && AdbCapture.lastLog.isNotEmpty())
-                    append("adb: ${AdbCapture.lastLog}\n")
-                if (SpotifyAuto.info != "-") append("Spotify la pornire: ${SpotifyAuto.info}\n")
-                SenderService.lastP2pError?.let { append("Ultima eroare Wi-Fi Direct: $it\n") }
-                if (!locationOn()) append("⚠ Locația e oprită – Wi-Fi Direct are nevoie de ea pe acest sistem\n")
-                if (SenderService.running) {
-                    append("Trimis: $kb KB\n")
-                    append("Captură: ${SenderService.captureStats}\n")
-                    append("Volum tabletă (adb): ${AdbCapture.volumeInfo}\n")
-                    append("Acces sesiuni media: ${if (MediaLink.listenerOk) "da" else "NU (se dă automat prin adb)"}\n")
-                    append("Canal control telefon: ${if (MediaLink.ctrlConnected) "conectat" else "neconectat"}\n")
-                    append("Melodie: ${MediaLink.nowPlaying}\n")
-                    append("Sesiuni: ${MediaLink.sessionsInfo}\n")
-                    append("Comenzi trimise prin: ${MediaLink.cmdPath}\n")
-                    append("Ultima comandă din mașină: ${MediaLink.lastCmd}\n")
-                    append("Nivel sunet captat: ${SenderService.level}%" +
-                        (if (SenderService.level == 0) "  (liniște – nu se captează nimic)" else "") + "\n")
-                    append(
-                        if (SenderService.navCaptured) "Indicații navigație: incluse în captură"
-                        else "Indicații navigație: sistemul NU permite captura lor"
-                    )
-                }
+        override fun run() { refresh(); handler.postDelayed(this, 1000) }
+    }
+
+    private fun version() = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
+
+    private fun refresh() {
+        val running = SenderService.running
+        val st = SenderService.status
+        val details = buildList {
+            if (running) add(if (MediaLink.ctrlConnected) "Phone control channel connected" else "Phone control channel not connected")
+            if (!locationOn()) add("⚠ Location is off – Wi-Fi Direct needs it on this device")
+            SenderService.lastP2pError?.let { add("Last Wi-Fi Direct error: $it") }
+        }.joinToString("\n")
+        status.set(if (running) ui.levelOf(st) else ui.idle, st, details)
+        startBtn.text = if (running) "Stop" else "Start"
+        ui.setPrimary(startBtn, !running, if (running) ui.err else ui.accent)
+        nowPlaying.text = MediaLink.nowPlaying.takeIf { running && it != "-" } ?: "Nothing playing"
+        lastCmd.text = "Last car command: ${MediaLink.lastCmd}"
+        spotifyInfo.text = if (SpotifyAuto.info != "-") "Last run: ${SpotifyAuto.info}" else ""
+        spotifyInfo.visibility = if (SpotifyAuto.info != "-") View.VISIBLE else View.GONE
+        passNote.visibility = if (Cfg.pass(this) == Cfg.DEFAULT_PASS) View.VISIBLE else View.GONE
+        diag.text = buildString {
+            append("Version: ${version()}\n")
+            append("Status: $st\n")
+            if (Cfg.adbMode(this@MainActivity) && AdbCapture.lastLog.isNotEmpty()) append("adb: ${AdbCapture.lastLog}\n")
+            if (running) {
+                append("Sent: ${SenderService.bytesSent / 1024} KB\n")
+                append("Capture: ${SenderService.captureStats}\n")
+                append("Tablet volume (adb): ${AdbCapture.volumeInfo}\n")
+                append("Media session access: ${if (MediaLink.listenerOk) "yes" else "NO (granted automatically via adb)"}\n")
+                append("Sessions: ${MediaLink.sessionsInfo}\n")
+                append("Commands sent via: ${MediaLink.cmdPath}\n")
+                append("Captured level: ${SenderService.level}%" + (if (SenderService.level == 0) " (silence)" else "") + "\n")
+                append(if (SenderService.navCaptured) "Navigation prompts: captured" else "Navigation prompts: not capturable by the system")
             }
-            ui.postDelayed(this, 1000)
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val pad = (16 * resources.displayMetrics.density).toInt()
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad)
+        ui = Ui(this, "#1565C0")
+        val col = ui.page("TabAudio Tx", "Streams this tablet's audio to your phone")
+        status = ui.Status(col)
+        startBtn = ui.button(col, "Start", true) {
+            if (SenderService.running)
+                startService(Intent(this, SenderService::class.java).setAction(SenderService.ACTION_STOP))
+            else { saveCfg(); start() }
         }
-        fun label(t: String) = TextView(this).apply { text = t; col.addView(this) }
 
-        label("Nume grup Wi-Fi Direct (identic pe telefon, începe cu DIRECT-xy)")
-        name = EditText(this).apply { setText(Cfg.name(this@MainActivity)); isSingleLine = true; col.addView(this) }
-        label("Parolă – copiaz-o din TabAudio Rx de pe telefon" +
-            if (Cfg.pass(this) == Cfg.DEFAULT_PASS) "  ⚠ încă e parola veche, implicită" else "")
-        pass = EditText(this).apply {
-            setText(Cfg.pass(this@MainActivity)); isSingleLine = true
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-            col.addView(this)
+        val conn = ui.card(col, "Connection")
+        name = ui.field(conn, "Wi-Fi Direct group name (same as on the phone, starts with DIRECT-xy)", Cfg.name(this)) { saveCfg() }
+        pass = ui.field(conn, "Password – shown in TabAudio Rx on your phone", Cfg.pass(this), visiblePassword = true) { saveCfg() }
+        passNote = ui.note(conn, "⚠ Still the old default password – copy the one from the phone", ui.warn)
+
+        val np = ui.card(col, "Now playing")
+        nowPlaying = TextView(this).apply { textSize = 16f; setTextColor(ui.text); setPadding(0, ui.dp(12), 0, ui.dp(2)) }
+        np.addView(nowPlaying)
+        lastCmd = ui.note(np, "")
+
+        val opt = ui.card(col, "Options")
+        auto = ui.switchRow(opt, "Start at boot", "Starts streaming automatically when the tablet boots", Cfg.autostart(this)) { saveCfg() }
+        adb = ui.switchRow(opt, "Capture via local adb", "All system audio, including Spotify / YouTube Music, no prompt", Cfg.adbMode(this)) { saveCfg() }
+        ui.switchRow(opt, "Opus compression", "Recommended – smaller and more robust stream (applies on reconnect)", Cfg.opus(this)) { Cfg.setOpus(this, it) }
+        ui.field(opt, "Phone notification pop-up duration (seconds)", Cfg.notifSecs(this).toString(), number = true) { v ->
+            val n = v.toIntOrNull() ?: return@field
+            Cfg.setNotifSecs(this, n.coerceIn(3, 120))
+            kotlin.concurrent.thread { AdbCapture.withAdb(this) { AdbCapture.setPopupTime(this, it) } }
         }
-        auto = CheckBox(this).apply {
-            text = "Pornește automat la boot"
-            isChecked = Cfg.autostart(this@MainActivity)
-            col.addView(this)
-        }
-        adb = CheckBox(this).apply {
-            text = "Captură prin adb local (tot sunetul, inclusiv Spotify/YouTube Music, fără dialog)"
-            isChecked = Cfg.adbMode(this@MainActivity)
-            col.addView(this)
-        }
-        CheckBox(this).apply {
-            text = "Compresie Opus cu redundanță (recomandat; se aplică la reconectare)"
-            isChecked = Cfg.opus(this@MainActivity)
-            setOnCheckedChangeListener { _, v -> Cfg.setOpus(this@MainActivity, v) }
-            col.addView(this)
-        }
-        CheckBox(this).apply {
-            text = "La pornire: Spotify dă play la ultima melodie și deschide ecranul melodiei"
-            isChecked = Cfg.spotifyAuto(this@MainActivity)
-            setOnCheckedChangeListener { _, v -> Cfg.setSpotifyAuto(this@MainActivity, v) }
-            col.addView(this)
-        }
-        TextView(this).apply {
-            text = "Cât stau pe ecran notificările de pe telefon (secunde):"
-            col.addView(this)
-        }
-        EditText(this).apply {
-            setText(Cfg.notifSecs(this@MainActivity).toString())
-            inputType = InputType.TYPE_CLASS_NUMBER
-            isSingleLine = true
-            addTextChangedListener(object : android.text.TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun afterTextChanged(s: android.text.Editable?) {
-                    val v = s?.toString()?.toIntOrNull() ?: return
-                    Cfg.setNotifSecs(this@MainActivity, v.coerceIn(3, 120))
-                    // aplicăm imediat prin adb
-                    kotlin.concurrent.thread { AdbCapture.withAdb(this@MainActivity) { AdbCapture.setPopupTime(this@MainActivity, it) } }
-                }
-            })
-            col.addView(this)
-        }
-        TextView(this).apply {
-            text = "Dacă Spotify nu are nimic de redat la pornire, pornește (link de playlist sau gol = Melodii apreciate):"
-            col.addView(this)
-        }
-        EditText(this).apply {
-            setText(Cfg.spotifyFallback(this@MainActivity).let { if (it == "spotify:collection:tracks") "" else it })
-            hint = "https://open.spotify.com/playlist/…"
-            isSingleLine = true
-            addTextChangedListener(object : android.text.TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun afterTextChanged(s: android.text.Editable?) {
-                    val v = s?.toString()?.trim().orEmpty()
-                    Cfg.setSpotifyFallback(this@MainActivity, v.ifEmpty { "spotify:collection:tracks" })
-                }
-            })
-            col.addView(this)
-        }
-        Button(this).apply {
-            text = "Test: deschide ecranul melodiei Spotify"
-            setOnClickListener { SpotifyAuto.testNow(this@MainActivity) }
-            col.addView(this)
-        }
-        Button(this).apply {
-            text = "Pornește"
-            setOnClickListener { saveCfg(); start() }
-            col.addView(this)
-        }
-        Button(this).apply {
-            text = "Oprește"
-            setOnClickListener {
-                startService(Intent(this@MainActivity, SenderService::class.java).setAction(SenderService.ACTION_STOP))
-            }
-            col.addView(this)
-        }
-        statusView = TextView(this).apply { setPadding(0, pad, 0, 0); col.addView(this) }
-        setContentView(ScrollView(this).apply { addView(col) })
+
+        val sp = ui.card(col, "Spotify")
+        ui.switchRow(sp, "Autoplay at startup", "Resumes the last track and opens the now playing screen", Cfg.spotifyAuto(this)) { Cfg.setSpotifyAuto(this, it) }
+        ui.field(sp, "If nothing is queued, play (playlist link, empty = Liked Songs)",
+            Cfg.spotifyFallback(this).let { if (it == "spotify:collection:tracks") "" else it },
+            hint = "https://open.spotify.com/playlist/…") { v -> Cfg.setSpotifyFallback(this, v.trim().ifEmpty { "spotify:collection:tracks" }) }
+        ui.navRow(sp, "Test: open the now playing screen", "Taps Spotify in 8 s – switch back to the Spotify screen") { SpotifyAuto.testNow(this) }
+        spotifyInfo = ui.note(sp, "")
+
+        diag = ui.diagnostics(col)
+        ui.note(col, "TabAudio Tx ${version()}")
 
         askPermissions()
         handleAuto(intent)
@@ -176,8 +131,8 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onResume() { super.onResume(); ui.post(tick) }
-    override fun onPause() { super.onPause(); ui.removeCallbacks(tick) }
+    override fun onResume() { super.onResume(); handler.post(tick) }
+    override fun onPause() { super.onPause(); handler.removeCallbacks(tick) }
 
     private fun locationOn(): Boolean =
         getSystemService(android.location.LocationManager::class.java).isLocationEnabled
@@ -234,7 +189,7 @@ class MainActivity : Activity() {
             )
             if (autoMode) moveTaskToBack(true)
         } else {
-            SenderService.status = "Captura nu a fost aprobată"
+            SenderService.status = "Capture was not approved"
         }
         autoMode = false
     }
