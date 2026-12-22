@@ -48,7 +48,7 @@ class MainActivity : Activity() {
         val active = ReceiverService.active
         val st = ReceiverService.status
         val details = buildList {
-            if (car != null) add(if (ReceiverService.carConnected) "Car: $car (connected)" else "Car: $car (not connected)")
+            if (car != null) add(if (ReceiverService.carConnected) "Car: $car (connected)" + (if (ReceiverService.ignoreCurrentCar) " – stopped manually, restarts on next connection" else "") else "Car: $car (not connected)")
             else add("No car chosen – use “Start now” or choose your car below")
             if (active) add(if (ReceiverService.ctrlConnected) "Tablet control channel connected" else "Tablet control channel not connected")
         }.joinToString("\n")
@@ -144,7 +144,12 @@ class MainActivity : Activity() {
         if (need.isNotEmpty()) requestPermissions(need.toTypedArray(), 2)
     }
 
-    override fun onResume() { super.onResume(); handler.post(tick) }
+    override fun onResume() {
+        super.onResume(); handler.post(tick)
+        // reverificăm conexiunea cu mașina (ex. după ce ai dat permisiunea Bluetooth)
+        if (ReceiverService.instance != null)
+            startService(Intent(this, ReceiverService::class.java).setAction(ReceiverService.ACTION_CHECK))
+    }
     override fun onPause() { super.onPause(); handler.removeCallbacks(tick) }
 
     private fun save() = Cfg.save(this, name.text.toString().trim(), pass.text.toString())

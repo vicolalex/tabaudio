@@ -57,6 +57,7 @@ class ReceiverService : Service() {
         const val ACTION_STOP = "io.github.vicolalex.tabaudio.receiver.STOP"
         const val ACTION_RESUME = "io.github.vicolalex.tabaudio.receiver.RESUME"
         const val ACTION_START_MANUAL = "io.github.vicolalex.tabaudio.receiver.START"
+        const val ACTION_CHECK = "io.github.vicolalex.tabaudio.receiver.CHECK"
 
         @Volatile var running = false
         @Volatile var active = false
@@ -75,6 +76,8 @@ class ReceiverService : Service() {
         @Volatile var nowPlaying = "-"
         @Volatile var ctrlConnected = false
         @Volatile var carConnected = false
+        /** După „Stop” cu mașina conectată: nu repornim până la următoarea conectare. */
+        @Volatile var ignoreCurrentCar = false
         @Volatile var jitterMs = 0
         @Volatile var playRate = 1.0
         @Volatile var codecInfo = "-"
@@ -126,7 +129,7 @@ class ReceiverService : Service() {
                 // pornirea automata merge in continuare la urmatoarea conectare la masina.
                 manualActive = false
                 if (running && Cfg.teslaMac(this) != null) {
-                    carConnected = false     // ignoram conexiunea curenta pana la urmatoarea
+                    ignoreCurrentCar = true  // ignoram conexiunea curenta pana la urmatoarea
                     evaluate()
                 } else stopSelf()
                 return START_NOT_STICKY
@@ -147,6 +150,7 @@ class ReceiverService : Service() {
             registerBluetooth()
         }
         if (intent?.action == ACTION_START_MANUAL) manualActive = true
+        if (intent?.action == ACTION_CHECK) checkCarNow()
         evaluate()
         return START_NOT_STICKY
     }
@@ -165,7 +169,7 @@ class ReceiverService : Service() {
     /** Decide daca trebuie sa fim activi: pornit manual sau masina aleasa e conectata. */
     private fun evaluate() {
         val mac = Cfg.teslaMac(this)
-        val want = manualActive || (mac != null && carConnected)
+        val want = manualActive || (mac != null && carConnected && !ignoreCurrentCar)
         if (want && !active) activate()
         else if (!want && active) deactivate()
         if (!want) {
@@ -190,9 +194,9 @@ class ReceiverService : Service() {
                         // telefonul a mutat sunetul pe Bluetooth: player nou, focus nou, stare „redă” nouă
                         if (active) main.postDelayed({ refreshAudioSession() }, 3000)
                     }
-                    if (st == BluetoothProfile.STATE_DISCONNECTED) carConnected = false
+                    if (st == BluetoothProfile.STATE_DISCONNECTED) { carConnected = false; ignoreCurrentCar = false }
                 }
-                BluetoothDevice.ACTION_ACL_DISCONNECTED -> carConnected = false
+                BluetoothDevice.ACTION_ACL_DISCONNECTED -> { carConnected = false; ignoreCurrentCar = false }
             }
             evaluate()
         }
@@ -205,7 +209,11 @@ class ReceiverService : Service() {
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
         }
         registerReceiver(btReceiver, f, Context.RECEIVER_EXPORTED)
-        // starea initiala
+        checkCarNow()
+    }
+
+    /** Întreabă sistemul dacă mașina aleasă e conectată acum (A2DP). */
+    private fun checkCarNow() {
         val mac = Cfg.teslaMac(this) ?: return
         val adapter: BluetoothAdapter = getSystemService(BluetoothManager::class.java)?.adapter ?: return
         try {
