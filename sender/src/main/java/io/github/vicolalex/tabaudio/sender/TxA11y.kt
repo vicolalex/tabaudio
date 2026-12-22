@@ -43,7 +43,7 @@ class TxA11y : AccessibilityService() {
                 if (n.isVisibleToUser && b.centerY() > win.centerY()) hits.add(n to b)
             }
         }
-        val (node, b) = hits.maxByOrNull { it.second.bottom } ?: return "title "$title" not shown at the bottom of Spotify"
+        val (node, b) = hits.maxByOrNull { it.second.bottom } ?: return "title \"$title\" not shown at the bottom of Spotify"
         var c: AccessibilityNodeInfo? = node
         while (c != null && !c.isClickable) c = c.parent
         if (c != null && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "tapped (click) at ${b.centerX()},${b.centerY()}"

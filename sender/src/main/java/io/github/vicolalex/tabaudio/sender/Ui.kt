@@ -182,7 +182,7 @@ class Ui(private val a: Activity, accentHex: String) {
     /** Cardul de stare: bulină colorată + titlu + detalii. */
     inner class Status(parent: LinearLayout) {
         private val dot = View(a)
-        val title = TextView(a).apply { textSize = 18f; setTypeface(typeface, Typeface.BOLD); setTextColor(text) }
+        val title = TextView(a).apply { textSize = 18f; setTypeface(typeface, Typeface.BOLD); setTextColor(this@Ui.text) }
         val detail = TextView(a).apply { textSize = 14f; setTextColor(sub); setPadding(0, dp(4), 0, 0) }
         init {
             val c = card(parent)
