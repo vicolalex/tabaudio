@@ -16,6 +16,7 @@ Made for a Tesla with an aftermarket Android screen, but it works with any car t
 - **Car media buttons** (play/pause, next, previous) control the tablet, and the **song title and cover** show up in the car.
 - **Phone notifications on the tablet** for apps you choose, with direct reply.
 - **Incoming calls on the tablet**, with Answer / Decline / Hang up buttons.
+- **Phone page on the tablet** (separate "TA Phone" icon): the phone's recent calls and contacts, with search. Tap to call from the phone.
 - **Automatic start:** Rx turns on only while the phone is connected to your car's Bluetooth, so it doesn't drain the battery the rest of the time.
 - **Optional:** when the tablet boots, Spotify resumes the last track and opens its now playing screen.
 - **No internet needed.** Wi-Fi Direct is a local link. The tablet keeps using its own SIM and the phone its own data.
@@ -40,7 +41,7 @@ Download the APKs from [**Releases**](../../releases):
 ### 1. Phone – TabAudio Rx
 
 1. **Install the APK.** Google Play Protect may block it because the app reads notifications. Choose *"Install anyway"*, or temporarily turn off scanning in Play Store → Play Protect. You can also install it with `adb install`.
-2. **Open the app** and allow the requested permissions (nearby devices, notifications, Bluetooth, calls).
+2. **Open the app** and allow the requested permissions (nearby devices, notifications, Bluetooth, phone calls, call log, contacts). Call log and contacts are only used for the Phone page on the tablet.
 3. Tap **Notification access** and enable TabAudio Rx. On Android 13+ this may be greyed out at first. If so, go to Settings → Apps → TabAudio Rx → ⋮ → **Allow restricted settings**, then try again.
 4. Tap **Battery optimization** and set it to **Unrestricted**.
 5. Tap **Car (auto start)** and choose your car from the list of paired Bluetooth devices.
