@@ -13,19 +13,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Curățenie o singură dată (la publicarea repo-ului): șterge release-urile și tag-urile vechi,
-      # semnate cu cheia veche. Rulează doar dacă există fișierul .github/cleanup-once.
-      - name: Curățenie release-uri vechi
-        if: hashFiles('.github/cleanup-once') != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for t in $(gh release list -R "$GITHUB_REPOSITORY" --limit 500 --json tagName -q '.[].tagName'); do
-            gh release delete "$t" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
-          done
-          for t in $(gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --paginate -q '.[].name'); do
-            gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$t" || true
-          done
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
