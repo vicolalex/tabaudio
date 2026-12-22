@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.CallLog
 import android.provider.ContactsContract
+import android.provider.ContactsContract.CommonDataKinds.Phone as P
 import android.telecom.TelecomManager
 import android.util.Log
 import org.json.JSONArray
@@ -48,7 +49,6 @@ object PhoneData {
         val out = JSONObject().put("t", "contacts")
         if (!has(c, Manifest.permission.READ_CONTACTS)) return out.put("ok", false).put("err", "no contacts permission on the phone").toString()
         val byId = LinkedHashMap<Long, JSONObject>()
-        val P = ContactsContract.CommonDataKinds.Phone
         try {
             c.contentResolver.query(
                 P.CONTENT_URI,
