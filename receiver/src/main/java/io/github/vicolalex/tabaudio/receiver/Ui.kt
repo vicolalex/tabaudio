@@ -57,7 +57,13 @@ class Ui(private val a: Activity, accentHex: String) {
         col.addView(TextView(a).apply {
             this.text = subtitle; textSize = 14f; setTextColor(sub); setPadding(0, dp(2), 0, dp(12))
         })
-        a.setContentView(ScrollView(a).apply { setBackgroundColor(bg); isFillViewport = true; addView(col); insets(this) })
+        // pe ecrane late (tabletă) conținutul rămâne o coloană centrată de max. 760 dp, ușor de citit
+        val maxW = dp(760)
+        val wrap = android.widget.FrameLayout(a).apply {
+            addView(col, android.widget.FrameLayout.LayoutParams(
+                minOf(maxW, a.resources.displayMetrics.widthPixels), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL))
+        }
+        a.setContentView(ScrollView(a).apply { setBackgroundColor(bg); isFillViewport = true; addView(wrap); insets(this) })
         return col
     }
 

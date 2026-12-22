@@ -88,7 +88,8 @@ class CallsActivity : Activity() {
         }
         root.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(LinearLayout(this).apply {
-            setBackgroundColor(ui.bg); addView(root, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            setBackgroundColor(ui.bg); gravity = Gravity.CENTER_HORIZONTAL
+            addView(root, LinearLayout.LayoutParams(minOf(ui.dp(900), resources.displayMetrics.widthPixels), ViewGroup.LayoutParams.MATCH_PARENT))
             ui.insets(this)
         })
     }
